@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SKU Insights Agent - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-hover { transition: transform 0.2s; }
+        .card-hover:hover { transform: translateY(-2px); }
+        .animate-fade-in { animation: fadeIn 0.5s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <!-- Header -->
+    <header class="gradient-bg shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-6">
+                <div class="flex items-center">
+                    <i class="fas fa-chart-line text-white text-3xl mr-3"></i>
+                    <div>
+                        <h1 class="text-3xl font-bold text-white">SKU Insights Agent</h1>
+                        <p class="text-blue-100">Advanced Analytics for Sales & Inventory Data</p>
+                    </div>
+                </div>
+                <div class="text-right">
+                    <div class="text-blue-100 text-sm" id="currentTime"></div>
+                    <div class="text-white font-semibold">Dashboard v1.0</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Upload Section -->
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8 card-hover">
+            <h2 class="text-2xl font-bold text-gray-800 mb-4">
+                <i class="fas fa-upload text-blue-600 mr-2"></i>
+                Upload & Analyze Data
+            </h2>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- File Upload Form -->
+                <div>
+                    <form id="uploadForm" enctype="multipart/form-data" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                <i class="fas fa-file-csv text-green-600 mr-1"></i>
+                                Sales Data (CSV)
+                            </label>
+                            <input type="file" id="salesFile" name="sales_file" accept=".csv" 
+                                   class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none">
+                        </div>
+                        
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-2">
+                                <i class="fas fa-boxes text-orange-600 mr-1"></i>
+                                Inventory Data (CSV)
+                            </label>
+                            <input type="file" id="inventoryFile" name="inventory_file" accept=".csv"
+                                   class="block w-full text-sm text-gray-900 border border-gray-300 rounded-lg cursor-pointer bg-gray-50 focus:outline-none">
+                        </div>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Analysis Weeks</label>
+                                <input type="number" name="weeks" value="4" min="1" max="12"
+                                       class="block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Top N Items</label>
+                                <input type="number" name="top_n" value="5" min="1" max="20"
+                                       class="block w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                        </div>
+                        
+                        <div class="flex space-x-4">
+                            <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200">
+                                <i class="fas fa-analytics mr-2"></i>
+                                Analyze Data
+                            </button>
+                            
+                            <button type="button" id="sampleBtn" class="flex-1 bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-4 rounded-lg transition duration-200">
+                                <i class="fas fa-eye mr-2"></i>
+                                View Sample Demo
+                            </button>
+                        </div>
+                    </form>
+                </div>
+                
+                <!-- CSV Format Guide -->
+                <div class="bg-gray-50 p-4 rounded-lg">
+                    <h3 class="font-semibold text-gray-800 mb-3">
+                        <i class="fas fa-info-circle text-blue-600 mr-1"></i>
+                        CSV Format Requirements
+                    </h3>
+                    
+                    <div class="space-y-3 text-sm">
+                        <div>
+                            <strong class="text-green-700">Sales CSV:</strong>
+                            <code class="block bg-white p-2 rounded mt-1 text-xs">
+                                week_start, sku, units_sold, price, channel
+                            </code>
+                        </div>
+                        
+                        <div>
+                            <strong class="text-orange-700">Inventory CSV:</strong>
+                            <code class="block bg-white p-2 rounded mt-1 text-xs">
+                                sku, current_stock, lead_time_days
+                            </code>
+                        </div>
+                        
+                        <div class="text-xs text-gray-600 mt-3">
+                            <i class="fas fa-lightbulb text-yellow-500 mr-1"></i>
+                            <strong>Tips:</strong> Ensure date format is YYYY-MM-DD. All numeric fields should contain valid numbers.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading Spinner -->
+        <div id="loadingSpinner" class="hidden">
+            <div class="bg-white rounded-lg shadow-md p-8 text-center">
+                <div class="inline-block animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+                <p class="mt-4 text-gray-600">Analyzing your data... This may take a few moments.</p>
+            </div>
+        </div>
+
+        <!-- Results Section -->
+        <div id="resultsSection" class="hidden animate-fade-in">
+            <!-- Summary Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+                <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-chart-bar text-blue-600 text-2xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Total Revenue</p>
+                            <p class="text-2xl font-bold text-gray-900" id="totalRevenue">$0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-cubes text-green-600 text-2xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Total Units</p>
+                            <p class="text-2xl font-bold text-gray-900" id="totalUnits">0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-tags text-purple-600 text-2xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">Unique SKUs</p>
+                            <p class="text-2xl font-bold text-gray-900" id="uniqueSkus">0</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="bg-white rounded-lg shadow-md p-6 card-hover">
+                    <div class="flex items-center">
+                        <div class="flex-shrink-0">
+                            <i class="fas fa-exclamation-triangle text-red-600 text-2xl"></i>
+                        </div>
+                        <div class="ml-4">
+                            <p class="text-sm font-medium text-gray-600">At Risk SKUs</p>
+                            <p class="text-2xl font-bold text-gray-900" id="riskSkus">0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Analysis Results Grid -->
+            <div class="grid lg:grid-cols-2 gap-8">
+                <!-- Top Performers -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-trophy text-yellow-500 mr-2"></i>
+                        Top Performers
+                    </h3>
+                    <div id="topPerformers">
+                        <p class="text-gray-500">No data available</p>
+                    </div>
+                </div>
+
+                <!-- Slow Movers -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-turtle text-orange-500 mr-2"></i>
+                        Slow Movers
+                    </h3>
+                    <div id="slowMovers">
+                        <p class="text-gray-500">No data available</p>
+                    </div>
+                </div>
+
+                <!-- Stockout Risks -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-exclamation-triangle text-red-500 mr-2"></i>
+                        Stockout Risks
+                    </h3>
+                    <div id="stockoutRisks">
+                        <p class="text-gray-500">No data available</p>
+                    </div>
+                </div>
+
+                <!-- Anomalies -->
+                <div class="bg-white rounded-lg shadow-md p-6">
+                    <h3 class="text-xl font-bold text-gray-800 mb-4">
+                        <i class="fas fa-search text-blue-500 mr-2"></i>
+                        Sales Anomalies
+                    </h3>
+                    <div id="anomalies">
+                        <p class="text-gray-500">No data available</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Chart Section -->
+            <div class="bg-white rounded-lg shadow-md p-6 mt-8">
+                <h3 class="text-xl font-bold text-gray-800 mb-4">
+                    <i class="fas fa-chart-line text-green-500 mr-2"></i>
+                    Performance Visualization
+                </h3>
+                <div style="height: 400px;">
+                    <canvas id="performanceChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-gray-800 text-white py-6 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p>&copy; 2025 SKU Insights Agent. Advanced Analytics for Smart Business Decisions.</p>
+        </div>
+    </footer>
+
+    <script>
+        // Update current time
+        function updateTime() {
+            const now = new Date();
+            document.getElementById('currentTime').textContent = now.toLocaleString();
+        }
+        setInterval(updateTime, 1000);
+        updateTime();
+
+        // Form submission
+        document.getElementById('uploadForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = new FormData(this);
+            
+            // Show loading spinner
+            document.getElementById('loadingSpinner').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            
+            try {
+                const response = await fetch('/api/analyze', {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    displayResults(data);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Network error: ' + error.message);
+            } finally {
+                document.getElementById('loadingSpinner').classList.add('hidden');
+            }
+        });
+
+        // Sample data button
+        document.getElementById('sampleBtn').addEventListener('click', async function() {
+            document.getElementById('loadingSpinner').classList.remove('hidden');
+            document.getElementById('resultsSection').classList.add('hidden');
+            
+            try {
+                const response = await fetch('/api/sample-analysis');
+                const data = await response.json();
+                
+                if (response.ok) {
+                    displayResults(data);
+                } else {
+                    alert('Error: ' + data.error);
+                }
+            } catch (error) {
+                alert('Network error: ' + error.message);
+            } finally {
+                document.getElementById('loadingSpinner').classList.add('hidden');
+            }
+        });
+
+        // Display results function
+        function displayResults(data) {
+            // Update summary cards
+            document.getElementById('totalRevenue').textContent = 
+                '$' + (data.summary_stats.total_revenue || 0).toLocaleString();
+            document.getElementById('totalUnits').textContent = 
+                (data.summary_stats.total_units || 0).toLocaleString();
+            document.getElementById('uniqueSkus').textContent = 
+                data.summary_stats.unique_skus || 0;
+            document.getElementById('riskSkus').textContent = 
+                data.stockout_risks.length || 0;
+
+            // Display top performers
+            displayTopPerformers(data.top_performers);
+            displaySlowMovers(data.slow_movers);
+            displayStockoutRisks(data.stockout_risks);
+            displayAnomalies(data.anomalies);
+            
+            // Create chart
+            createPerformanceChart(data.top_performers);
+            
+            // Show results section
+            document.getElementById('resultsSection').classList.remove('hidden');
+        }
+
+        function displayTopPerformers(performers) {
+            const container = document.getElementById('topPerformers');
+            if (!performers || performers.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">No top performers identified</p>';
+                return;
+            }
+            
+            const html = performers.map((item, index) => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg mb-2">
+                    <div class="flex items-center">
+                        <span class="bg-yellow-500 text-white rounded-full w-6 h-6 flex items-center justify-center text-sm font-bold mr-3">${index + 1}</span>
+                        <span class="font-semibold">${item.sku}</span>
+                    </div>
+                    <div class="text-right">
+                        <div class="font-bold text-green-600">$${(item.revenue || 0).toLocaleString()}</div>
+                        <div class="text-sm text-gray-600">${item.units_sold} units</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function displaySlowMovers(movers) {
+            const container = document.getElementById('slowMovers');
+            if (!movers || movers.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">No slow movers identified</p>';
+                return;
+            }
+            
+            const html = movers.map(item => `
+                <div class="flex items-center justify-between p-3 bg-red-50 rounded-lg mb-2">
+                    <span class="font-semibold">${item.sku}</span>
+                    <div class="text-right">
+                        <div class="text-red-600 font-bold">${item.units_sold} units</div>
+                        <div class="text-sm text-gray-600">${(item.avg_units_per_week || 0).toFixed(1)}/week</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function displayStockoutRisks(risks) {
+            const container = document.getElementById('stockoutRisks');
+            if (!risks || risks.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">No stockout risks identified</p>';
+                return;
+            }
+            
+            const html = risks.map(item => `
+                <div class="flex items-center justify-between p-3 bg-red-50 rounded-lg mb-2">
+                    <span class="font-semibold">${item.sku}</span>
+                    <div class="text-right">
+                        <div class="text-red-600 font-bold">${Math.round(item.days_of_stock_remaining)} days</div>
+                        <div class="text-sm text-gray-600">${item.current_stock} units left</div>
+                    </div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function displayAnomalies(anomalies) {
+            const container = document.getElementById('anomalies');
+            if (!anomalies || anomalies.length === 0) {
+                container.innerHTML = '<p class="text-gray-500">No anomalies detected</p>';
+                return;
+            }
+            
+            const html = anomalies.slice(0, 5).map(item => `
+                <div class="p-3 bg-blue-50 rounded-lg mb-2">
+                    <div class="font-semibold">${item.sku}</div>
+                    <div class="text-sm text-gray-600">${item.anomaly_type}: ${Math.abs(item.pct_change).toFixed(1)}% change</div>
+                    <div class="text-xs text-gray-500">${new Date(item.week_start).toLocaleDateString()}</div>
+                </div>
+            `).join('');
+            
+            container.innerHTML = html;
+        }
+
+        function createPerformanceChart(topPerformers) {
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            
+            if (window.performanceChart) {
+                window.performanceChart.destroy();
+            }
+            
+            if (!topPerformers || topPerformers.length === 0) {
+                return;
+            }
+            
+            window.performanceChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: topPerformers.map(item => item.sku),
+                    datasets: [{
+                        label: 'Revenue ($)',
+                        data: topPerformers.map(item => item.revenue || 0),
+                        backgroundColor: 'rgba(59, 130, 246, 0.8)',
+                        borderColor: 'rgba(59, 130, 246, 1)',
+                        borderWidth: 1
+                    }, {
+                        label: 'Units Sold',
+                        data: topPerformers.map(item => item.units_sold || 0),
+                        backgroundColor: 'rgba(16, 185, 129, 0.8)',
+                        borderColor: 'rgba(16, 185, 129, 1)',
+                        borderWidth: 1,
+                        yAxisID: 'y1'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: {
+                            display: true,
+                            text: 'Top Performers - Revenue vs Units Sold'
+                        }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            title: {
+                                display: true,
+                                text: 'Revenue ($)'
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            title: {
+                                display: true,
+                                text: 'Units Sold'
+                            },
+                            grid: {
+                                drawOnChartArea: false,
+                            },
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>

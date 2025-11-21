@@ -1,0 +1,29 @@
+{
+  "name": "sku-insights-ui",
+  "version": "1.0.0",
+  "description": "A user interface for the SKU Insights Agent, allowing users to upload CSV files and view insights.",
+  "main": "src/main.tsx",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "serve": "vite preview"
+  },
+  "dependencies": {
+    "react": "^17.0.2",
+    "react-dom": "^17.0.2",
+    "axios": "^0.21.1"
+  },
+  "devDependencies": {
+    "typescript": "^4.1.3",
+    "vite": "^2.0.0",
+    "@vitejs/plugin-react": "^1.0.0"
+  },
+  "keywords": [
+    "sku",
+    "insights",
+    "react",
+    "vite"
+  ],
+  "author": "Your Name",
+  "license": "MIT"
+}

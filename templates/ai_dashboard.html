@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> SKU Insights AI Agent - Intelligent Inventory Management</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        .agent-pulse { animation: pulse 2s infinite; }
+        .gradient-bg { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .card-hover { transition: all 0.3s ease; }
+        .card-hover:hover { transform: translateY(-5px); box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1); }
+        
+        .status-indicator {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+        
+        .status-active { background: #10b981; animation: pulse 1s infinite; }
+        .status-critical { background: #ef4444; animation: pulse 1s infinite; }
+        .status-warning { background: #f59e0b; }
+        .status-info { background: #3b82f6; }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+        
+        .agent-terminal {
+            background: #1f2937;
+            color: #10b981;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            padding: 20px;
+            border-radius: 8px;
+            height: 300px;
+            overflow-y: auto;
+        }
+        
+        .typing-effect {
+            overflow: hidden;
+            border-right: 0.15em solid #10b981;
+            white-space: nowrap;
+            animation: typing 2s steps(20, end), blink-caret 0.75s step-end infinite;
+        }
+        
+        @keyframes typing {
+            from { width: 0; }
+            to { width: 100%; }
+        }
+        
+        @keyframes blink-caret {
+            from, to { border-color: transparent; }
+            50% { border-color: #10b981; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- Header -->
+    <div class="gradient-bg text-white py-6 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-4">
+                    <div class="text-4xl"></div>
+                    <div>
+                        <h1 class="text-3xl font-bold">SKU Insights AI Agent</h1>
+                        <p class="text-blue-200">Intelligent Inventory Management & Demand Forecasting</p>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <div id="agent-status" class="bg-white/20 rounded-lg px-4 py-2">
+                        <span class="status-indicator status-active"></span>
+                        <span id="status-text">AI Agent Active</span>
+                    </div>
+                    <button id="refresh-btn" class="bg-white/20 hover:bg-white/30 px-4 py-2 rounded-lg transition">
+                        <i class="fas fa-sync-alt"></i> Refresh
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="max-w-7xl mx-auto px-4 py-8">
+        <!-- Agent Control Panel -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+            <!-- AI Agent Control -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card-hover">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xl font-semibold text-gray-800"> AI Agent Control</h3>
+                    <div class="status-indicator status-active"></div>
+                </div>
+                <div class="space-y-4">
+                    <button id="run-agent-btn" class="w-full bg-gradient-to-r from-blue-500 to-purple-600 text-white py-3 px-4 rounded-lg hover:from-blue-600 hover:to-purple-700 transition font-semibold">
+                         Run Intelligent Analysis
+                    </button>
+                    <button id="generate-po-btn" class="w-full bg-green-500 text-white py-2 px-4 rounded-lg hover:bg-green-600 transition">
+                         Generate Purchase Orders
+                    </button>
+                    <button id="view-forecasts-btn" class="w-full bg-indigo-500 text-white py-2 px-4 rounded-lg hover:bg-indigo-600 transition">
+                         View ML Forecasts
+                    </button>
+                </div>
+            </div>
+
+            <!-- Agent Status -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card-hover">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">📊 Agent Status</h3>
+                <div id="agent-info" class="space-y-3 text-sm">
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Status:</span>
+                        <span class="font-semibold text-green-600">Active</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Last Analysis:</span>
+                        <span id="last-analysis">Never</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">SKUs Tracked:</span>
+                        <span id="skus-tracked">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span class="text-gray-600">Confidence:</span>
+                        <span id="confidence-level">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Metrics -->
+            <div class="bg-white rounded-xl shadow-lg p-6 card-hover">
+                <h3 class="text-xl font-semibold text-gray-800 mb-4">⚡ Quick Metrics</h3>
+                <div id="quick-metrics" class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600">Forecasted Demand:</span>
+                        <span id="total-forecast" class="font-bold text-blue-600">--</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600"> Critical SKUs:</span>
+                        <span id="critical-skus" class="font-bold text-red-600">--</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-gray-600"> Investment Needed:</span>
+                        <span id="investment-needed" class="font-bold text-green-600">--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Agent Terminal -->
+        <div class="bg-white rounded-xl shadow-lg p-6 mb-8">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-xl font-semibold text-gray-800">🖥️ Agent Terminal</h3>
+                <button id="clear-terminal" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-trash"></i> Clear
+                </button>
+            </div>
+            <div id="agent-terminal" class="agent-terminal">
+                <div class="typing-effect">SKU Insights AI Agent v2.0 initialized...</div>
+                <div>Ready for intelligent analysis. Click 'Run Intelligent Analysis' to begin.</div>
+            </div>
+        </div>
+
+        <!-- Results Sections -->
+        <div id="results-container" class="hidden">
+            <!-- Demand Forecasts -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">ML-Powered Demand Forecasts</h3>
+                <div id="forecasts-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <!-- Forecast cards will be populated here -->
+                </div>
+            </div>
+
+            <!-- Purchase Orders -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">Auto-Generated Purchase Orders</h3>
+                <div id="purchase-orders" class="space-y-4">
+                    <!-- Purchase orders will be populated here -->
+                </div>
+            </div>
+
+            <!-- Automated Actions -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">Autonomous Agent Actions</h3>
+                <div id="automated-actions" class="space-y-3">
+                    <!-- Actions will be populated here -->
+                </div>
+            </div>
+
+            <!-- Anomaly Detection -->
+            <div class="bg-white rounded-xl shadow-lg p-6 mb-6">
+                <h3 class="text-2xl font-semibold text-gray-800 mb-6">AI Anomaly Detection</h3>
+                <div id="anomalies-list" class="space-y-3">
+                    <!-- Anomalies will be populated here -->
+                </div>
+            </div>
+
+            <!-- Executive Summary -->
+            <div class="bg-gradient-to-br from-gray-900 to-gray-800 text-white rounded-xl shadow-lg p-6">
+                <h3 class="text-2xl font-semibold mb-4">Executive Summary</h3>
+                <pre id="executive-summary" class="text-sm font-mono bg-black/30 rounded-lg p-4 overflow-x-auto whitespace-pre-wrap">
+                    Waiting for agent analysis...
+                </pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let agentData = null;
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            loadAgentStatus();
+            setupEventListeners();
+        });
+
+        function setupEventListeners() {
+            document.getElementById('run-agent-btn').addEventListener('click', runIntelligentAgent);
+            document.getElementById('generate-po-btn').addEventListener('click', generatePurchaseOrders);
+            document.getElementById('view-forecasts-btn').addEventListener('click', viewForecasts);
+            document.getElementById('refresh-btn').addEventListener('click', loadAgentStatus);
+            document.getElementById('clear-terminal').addEventListener('click', clearTerminal);
+        }
+
+        function addToTerminal(message, type = 'info') {
+            const terminal = document.getElementById('agent-terminal');
+            const timestamp = new Date().toLocaleTimeString();
+            const colorClass = type === 'error' ? 'text-red-400' : type === 'success' ? 'text-green-400' : 'text-blue-300';
+            
+            terminal.innerHTML += `<div class="${colorClass}">[${timestamp}] ${message}</div>`;
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function clearTerminal() {
+            document.getElementById('agent-terminal').innerHTML = '<div class="typing-effect">Terminal cleared. Ready for new commands...</div>';
+        }
+
+        async function loadAgentStatus() {
+            try {
+                addToTerminal('Loading agent status...', 'info');
+                const response = await fetch('/api/agent-status');
+                const status = await response.json();
+                
+                if (status.error) {
+                    addToTerminal(`Error loading status: ${status.error}`, 'error');
+                    return;
+                }
+
+                // Update status display
+                document.getElementById('last-analysis').textContent = status.last_analysis || 'Never';
+                document.getElementById('skus-tracked').textContent = status.skus_tracked || 0;
+                document.getElementById('confidence-level').textContent = status.confidence_level || 'Unknown';
+                
+                addToTerminal('Agent status loaded successfully', 'success');
+            } catch (error) {
+                addToTerminal(`Failed to load agent status: ${error.message}`, 'error');
+            }
+        }
+
+        async function runIntelligentAgent() {
+            const btn = document.getElementById('run-agent-btn');
+            btn.disabled = true;
+            btn.innerHTML = 'Running AI Analysis...';
+            
+            addToTerminal('Initializing intelligent SKU analysis...', 'info');
+            addToTerminal('Loading sales and inventory data...', 'info');
+            addToTerminal('Training machine learning models...', 'info');
+            
+            try {
+                const response = await fetch('/api/intelligent-agent');
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error);
+                }
+                
+                agentData = data;
+                
+                addToTerminal(' Agent analysis completed successfully!', 'success');
+                addToTerminal(` Analyzed ${data.agent_results.agent_metadata.skus_analyzed} SKUs`, 'success');
+                addToTerminal(` Generated ${Object.keys(data.agent_results.demand_forecasts).length} forecasts`, 'success');
+                addToTerminal(` Executed ${data.agent_results.automated_actions.length} autonomous actions`, 'success');
+
+                displayResults(data);
+                
+            } catch (error) {
+                addToTerminal(`Agent analysis failed: ${error.message}`, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Run Intelligent Analysis';
+            }
+        }
+
+        function displayResults(data) {
+            document.getElementById('results-container').classList.remove('hidden');
+            
+            // Update quick metrics
+            const totalForecast = Object.values(data.agent_results.demand_forecasts)
+                .reduce((sum, f) => sum + f.total_predicted_demand, 0);
+            const criticalSKUs = data.agent_results.reorder_recommendations
+                .filter(r => r.urgency === 'CRITICAL').length;
+            const investmentNeeded = data.agent_results.reorder_recommendations
+                .filter(r => r.urgency === 'CRITICAL')
+                .reduce((sum, r) => sum + r.estimated_cost, 0);
+            
+            document.getElementById('total-forecast').textContent = totalForecast.toLocaleString();
+            document.getElementById('critical-skus').textContent = criticalSKUs;
+            document.getElementById('investment-needed').textContent = `$${investmentNeeded.toLocaleString()}`;
+            
+            // Display forecasts
+            displayForecasts(data.agent_results.demand_forecasts);
+            
+            // Display purchase orders
+            displayPurchaseOrders(data.agent_results.purchase_orders);
+            
+            // Display automated actions
+            displayAutomatedActions(data.agent_results.automated_actions);
+            
+            // Display anomalies
+            displayAnomalies(data.agent_results.anomalies_detected);
+            
+            // Display executive summary
+            document.getElementById('executive-summary').textContent = data.executive_summary;
+        }
+
+        function displayForecasts(forecasts) {
+            const container = document.getElementById('forecasts-grid');
+            container.innerHTML = '';
+            
+            Object.entries(forecasts).forEach(([sku, forecast]) => {
+                const trendColor = forecast.trend === 'increasing' ? 'text-green-600' : 
+                                 forecast.trend === 'decreasing' ? 'text-red-600' : 'text-yellow-600';
+                const trendIcon = forecast.trend === 'increasing' ? '📈' : 
+                                forecast.trend === 'decreasing' ? '📉' : '➡️';
+                
+                container.innerHTML += `
+                    <div class="bg-gradient-to-br from-blue-50 to-indigo-100 p-4 rounded-lg border border-blue-200">
+                        <div class="font-semibold text-gray-800 mb-2">${sku}</div>
+                        <div class="text-2xl font-bold text-blue-600 mb-2">${forecast.total_predicted_demand} units</div>
+                        <div class="text-sm space-y-1">
+                            <div class="flex justify-between">
+                                <span>4-Week Forecast:</span>
+                                <span class="font-semibold">${forecast.next_4_weeks.join(', ')}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Trend:</span>
+                                <span class="${trendColor}">${trendIcon} ${forecast.trend}</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Confidence:</span>
+                                <span class="font-semibold">${forecast.confidence}%</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span>Model:</span>
+                                <span class="text-xs bg-blue-200 px-2 py-1 rounded">${forecast.model_used}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function displayPurchaseOrders(orders) {
+            const container = document.getElementById('purchase-orders');
+            container.innerHTML = '';
+            
+            if (orders.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-4">No purchase orders generated</div>';
+                return;
+            }
+            
+            orders.forEach(po => {
+                const urgencyColor = po.urgency === 'CRITICAL' ? 'bg-red-100 border-red-300' : 'bg-yellow-100 border-yellow-300';
+                
+                container.innerHTML += `
+                    <div class="${urgencyColor} border rounded-lg p-4">
+                        <div class="flex justify-between items-start mb-3">
+                            <div>
+                                <h4 class="font-semibold text-lg">${po.po_id}</h4>
+                                <p class="text-sm text-gray-600">Created: ${new Date(po.created_date).toLocaleDateString()}</p>
+                            </div>
+                            <div class="text-right">
+                                <div class="text-2xl font-bold text-green-600">$${po.total_value.toLocaleString()}</div>
+                                <div class="text-sm text-gray-600">${po.total_items} items</div>
+                            </div>
+                        </div>
+                        <div class="space-y-2 max-h-32 overflow-y-auto">
+                            ${po.items.map(item => `
+                                <div class="flex justify-between text-sm bg-white p-2 rounded">
+                                    <span><strong>${item.sku}</strong>: ${item.quantity} units</span>
+                                    <span class="text-green-600">$${item.total_cost.toLocaleString()}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                        <div class="mt-3 flex justify-between items-center">
+                            <span class="px-3 py-1 bg-${po.urgency === 'CRITICAL' ? 'red' : 'yellow'}-200 text-${po.urgency === 'CRITICAL' ? 'red' : 'yellow'}-800 rounded-full text-sm font-medium">
+                                ${po.urgency} PRIORITY
+                            </span>
+                            <button class="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 transition text-sm">
+                                📧 Send to Supplier
+                            </button>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function displayAutomatedActions(actions) {
+            const container = document.getElementById('automated-actions');
+            container.innerHTML = '';
+            
+            if (actions.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-4">No automated actions executed</div>';
+                return;
+            }
+            
+            actions.forEach(action => {
+                const iconMap = {
+                    'AUTO_PURCHASE_ORDER': '',
+                    'INVENTORY_ALERT': '',
+                    'ANOMALY_INVESTIGATION': ''
+                };
+                
+                const colorMap = {
+                    'HIGH': 'border-red-300 bg-red-50',
+                    'MEDIUM': 'border-yellow-300 bg-yellow-50',
+                    'LOW': 'border-blue-300 bg-blue-50'
+                };
+                
+                container.innerHTML += `
+                    <div class="border rounded-lg p-4 ${colorMap[action.urgency]}">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-center space-x-3">
+                                <div class="text-2xl">${iconMap[action.action_type] || '⚡'}</div>
+                                <div>
+                                    <h4 class="font-semibold">${action.action_type.replace(/_/g, ' ')}</h4>
+                                    <p class="text-sm text-gray-600">${action.details}</p>
+                                    <div class="text-xs text-gray-500 mt-1">
+                                        ${new Date(action.timestamp).toLocaleString()}
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-${action.urgency === 'HIGH' ? 'red' : action.urgency === 'MEDIUM' ? 'yellow' : 'blue'}-200 text-${action.urgency === 'HIGH' ? 'red' : action.urgency === 'MEDIUM' ? 'yellow' : 'blue'}-800 rounded text-xs font-medium">
+                                ${action.urgency}
+                            </span>
+                        </div>
+                        ${action.next_steps ? `
+                            <div class="mt-3 text-sm">
+                                <strong>Next Steps:</strong>
+                                <ul class="list-disc list-inside text-gray-600 ml-4">
+                                    ${action.next_steps.map(step => `<li>${step}</li>`).join('')}
+                                </ul>
+                            </div>
+                        ` : ''}
+                    </div>
+                `;
+            });
+        }
+
+        function displayAnomalies(anomalies) {
+            const container = document.getElementById('anomalies-list');
+            container.innerHTML = '';
+            
+            if (anomalies.length === 0) {
+                container.innerHTML = '<div class="text-gray-500 text-center py-4">No anomalies detected</div>';
+                return;
+            }
+            
+            anomalies.forEach(anomaly => {
+                const severityColor = anomaly.severity === 'HIGH' ? 'border-red-300 bg-red-50' : 'border-yellow-300 bg-yellow-50';
+                const typeIcon = anomaly.type === 'DEMAND_SPIKE' ? '📈' : '📉';
+                
+                container.innerHTML += `
+                    <div class="border rounded-lg p-4 ${severityColor}">
+                        <div class="flex items-start justify-between">
+                            <div class="flex items-center space-x-3">
+                                <div class="text-2xl">${typeIcon}</div>
+                                <div>
+                                    <h4 class="font-semibold">${anomaly.sku}</h4>
+                                    <p class="text-sm">${anomaly.explanation}</p>
+                                    <div class="text-xs text-gray-600 mt-1">
+                                        Week: ${anomaly.week} | Z-Score: ${anomaly.z_score} | Deviation: ${anomaly.deviation_percent}%
+                                    </div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-1 bg-${anomaly.severity === 'HIGH' ? 'red' : 'yellow'}-200 text-${anomaly.severity === 'HIGH' ? 'red' : 'yellow'}-800 rounded text-xs font-medium">
+                                ${anomaly.severity}
+                            </span>
+                        </div>
+                        <div class="mt-3 p-3 bg-white rounded border-l-4 border-blue-400">
+                            <strong class="text-sm">Recommended Action:</strong>
+                            <p class="text-sm text-gray-700">${anomaly.recommended_action}</p>
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        async function generatePurchaseOrders() {
+            if (!agentData) {
+                addToTerminal(' Please run agent analysis first', 'error');
+                return;
+            }
+            
+            addToTerminal(' Generating purchase orders...', 'info');
+            const orders = agentData.agent_results.purchase_orders;
+            
+            if (orders.length > 0) {
+                addToTerminal(`Generated ${orders.length} purchase orders`, 'success');
+                orders.forEach(po => {
+                    addToTerminal(`   ${po.po_id}: $${po.total_value.toLocaleString()} (${po.urgency} priority)`, 'info');
+                });
+            } else {
+                addToTerminal('No purchase orders needed at this time', 'info');
+            }
+        }
+
+        async function viewForecasts() {
+            if (!agentData) {
+                addToTerminal(' Please run agent analysis first', 'error');
+                return;
+            }
+            
+            addToTerminal(' Displaying ML forecasts...', 'info');
+            const forecasts = agentData.agent_results.demand_forecasts;
+            
+            Object.entries(forecasts).forEach(([sku, forecast]) => {
+                addToTerminal(`   ${sku}: ${forecast.total_predicted_demand} units (${forecast.confidence}% confidence, ${forecast.trend})`, 'success');
+            });
+        }
+    </script>
+</body>
+</html>
